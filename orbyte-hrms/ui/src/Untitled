@@ -1,0 +1,208 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import { 
+  Box, Typography, TextField, Button, Paper, 
+  InputAdornment, IconButton, Snackbar, Alert 
+} from "@mui/material";
+import { motion } from "framer-motion";
+import Visibility from "@mui/icons-material/Visibility";
+import VisibilityOff from "@mui/icons-material/VisibilityOff";
+
+// --- THE EXACT COLOR PHYSICS ---
+const BASE_DARK = "#0A0D12";    // Deepest Obsidian
+const TEAL_GLOW = "#6BA3BE";    // The Opal Teal
+const PURPLE_GLOW = "#8A2BE2";  // The Future Purple
+const SHADOW_DARK = "rgba(0, 0, 0, 0.9)";
+const SHADOW_LIGHT = "rgba(255, 255, 255, 0.03)";
+
+const premiumStyles = {
+  wrapper: {
+    minHeight: "100vh",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: BASE_DARK,
+    // Multi-layered Mesh Background
+    background: `radial-gradient(circle at 50% 50%, #161B22 0%, ${BASE_DARK} 100%)`,
+    position: "relative",
+    overflow: "hidden",
+  },
+  // --- DECORATIVE BLOBS (Non-Blocking) ---
+  blobTeal: {
+    position: "absolute",
+    width: "600px",
+    height: "600px",
+    background: `radial-gradient(circle, ${TEAL_GLOW}15 0%, transparent 70%)`,
+    filter: "blur(80px)",
+    top: "-10%",
+    left: "-10%",
+    pointerEvents: "none", // CRITICAL: This allows you to click the text fields
+    zIndex: 1,
+  },
+  blobPurple: {
+    position: "absolute",
+    width: "500px",
+    height: "500px",
+    background: `radial-gradient(circle, ${PURPLE_GLOW}10 0%, transparent 70%)`,
+    filter: "blur(80px)",
+    bottom: "-5%",
+    right: "-5%",
+    pointerEvents: "none", // CRITICAL: This allows you to click the button
+    zIndex: 1,
+  },
+  // --- THE PREMIUM GLASS CARD ---
+  card: {
+    position: "relative",
+    padding: "60px 45px",
+    width: "100%",
+    maxWidth: "420px",
+    borderRadius: "60px", // Ultra-smooth liquid geometry
+    backgroundColor: "rgba(10, 13, 18, 0.6)",
+    backdropFilter: "blur(40px) saturate(180%)",
+    WebkitBackdropFilter: "blur(40px) saturate(180%)",
+    
+    // RIM LIGHT: The sharp white edge that makes glass visible
+    border: "1px solid rgba(255, 255, 255, 0.12)",
+    
+    // NEUMORPHIC DEPTH: Protruding from the background
+    boxShadow: `
+      30px 30px 60px ${SHADOW_DARK}, 
+      -20px -20px 60px ${SHADOW_LIGHT},
+      inset 0 1px 1px rgba(255, 255, 255, 0.1)
+    `,
+    textAlign: "center",
+    zIndex: 10, // Ensures it sits above blobs
+  },
+  // --- CARVED NEUMORPHIC INPUTS ---
+  inputField: {
+    "& .MuiOutlinedInput-root": {
+      borderRadius: "25px",
+      backgroundColor: "rgba(0, 0, 0, 0.4)",
+      transition: "0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+      // The "Concave" (pushed-in) effect
+      boxShadow: `inset 6px 6px 12px rgba(0, 0, 0, 0.6), inset -4px -4px 10px rgba(255, 255, 255, 0.02)`,
+      "& fieldset": { border: "none" },
+      "&.Mui-focused": {
+        backgroundColor: "rgba(0, 0, 0, 0.6)",
+        boxShadow: `inset 10px 10px 20px rgba(0, 0, 0, 0.8), inset -6px -6px 15px rgba(255, 255, 255, 0.03)`,
+      },
+    },
+    "& .MuiInputBase-input": { 
+      color: "#fff", 
+      padding: "20px",
+      fontSize: "0.95rem",
+      letterSpacing: "0.5px"
+    },
+  },
+  // --- LIQUID BUBBLE BUTTON ---
+  actionButton: {
+    marginTop: "40px",
+    padding: "18px",
+    borderRadius: "35px",
+    textTransform: "none",
+    fontSize: "1.1rem",
+    fontWeight: 900,
+    color: "#fff",
+    background: "rgba(255, 255, 255, 0.03)",
+    backdropFilter: "blur(10px)",
+    border: "1px solid rgba(255, 255, 255, 0.1)",
+    // Sphere-like "Pop-out" shadows
+    boxShadow: `
+      12px 12px 24px ${SHADOW_DARK}, 
+      -8px -8px 20px ${SHADOW_LIGHT}, 
+      inset 0 2px 4px rgba(255, 255, 255, 0.1)
+    `,
+    transition: "0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)",
+    "&:hover": {
+      transform: "translateY(-4px) scale(1.02)",
+      background: "rgba(255, 255, 255, 0.08)",
+      boxShadow: `20px 20px 40px ${SHADOW_DARK}, inset 0 2px 4px rgba(255, 255, 255, 0.2)`,
+    },
+    "&:active": {
+      transform: "translateY(0) scale(0.98)",
+      boxShadow: `inset 8px 8px 16px ${SHADOW_DARK}, inset -4px -4px 12px ${SHADOW_LIGHT}`,
+    }
+  }
+};
+
+export default function Login() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await axios.post("http://localhost:8000/api/login", { email, password });
+      localStorage.setItem("token", res.data.access_token);
+      localStorage.setItem("role", res.data.role);
+      localStorage.setItem("user_name", res.data.first_name);
+      navigate("/portal");
+    } catch (err: any) {
+      setError("IDENTITY REJECTED: Terminal Access Denied.");
+    }
+  };
+
+  return (
+    <Box sx={premiumStyles.wrapper}>
+      {/* Background Atmosphere */}
+      <Box sx={premiumStyles.blobTeal} />
+      <Box sx={premiumStyles.blobPurple} />
+
+      <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1 }}>
+        <Paper elevation={0} sx={premiumStyles.card}>
+          <Box component="img" src="/zamralogo3.png" sx={{ 
+            width: 110, mb: 2, 
+            filter: 'drop-shadow(0 0 20px rgba(107, 163, 190, 0.3))' 
+          }} />
+          
+          <Typography variant="h4" sx={{ color: "#fff", fontWeight: 900, mb: 1, letterSpacing: "-2px" }}>
+            ZAMRA
+          </Typography>
+          <Typography variant="overline" sx={{ color: TEAL_GLOW, fontWeight: 900, letterSpacing: 5, mb: 6, display: 'block' }}>
+            Identity Terminal
+          </Typography>
+
+          <form onSubmit={handleLogin}>
+            <TextField
+              fullWidth
+              placeholder="Authorization Email"
+              sx={{ ...premiumStyles.inputField, mb: 3 }}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="off"
+            />
+            <TextField
+              fullWidth
+              type={showPassword ? "text" : "password"}
+              placeholder="Security Key"
+              sx={{ ...premiumStyles.inputField, mb: 2 }}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton onClick={() => setShowPassword(!showPassword)} sx={{ color: "rgba(255, 255, 255, 0.2)" }}>
+                      {showPassword ? <VisibilityOff /> : <Visibility />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+            />
+
+            <Button fullWidth type="submit" sx={premiumStyles.actionButton}>
+              Initialize Session
+            </Button>
+          </form>
+        </Paper>
+      </motion.div>
+
+      <Snackbar open={!!error} autoHideDuration={4000} onClose={() => setError("")}>
+        <Alert severity="error" variant="filled" sx={{ borderRadius: '25px', bgcolor: '#D9534F' }}>{error}</Alert>
+      </Snackbar>
+    </Box>
+  );
+}
